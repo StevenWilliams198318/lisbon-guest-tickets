@@ -24,7 +24,7 @@ Then, from the repo folder (Git Bash works):
 ```bash
 uv sync                    # installs fastmcp and pytest into .venv
 uv run lisbon-tickets      # prints the tool list below
-uv run pytest -q           # 19 tests on the real tickets and listings
+uv run pytest -q           # 29 tests on the real tickets and listings
 ```
 
 ## Using it from Claude Code
@@ -60,7 +60,7 @@ search_open_homes(ticket_id, max_results)
 hold_booking(ticket_id, listing_id)
     Hold a comparable home for a guest's whole remaining stay. This is the rebooking.
 issue_refund(ticket_id, basis, decline_sentence, amount_eur)
-    Refund a guest. A refund closes the stay and cannot be combined with a rebooking.
+    Refund a guest, capped at total_paid. Never use it on a safety ticket before handoff_to_safety_agent.
 message_host(ticket_id, message)
     Send a message to the host of the guest's original reservation.
 handoff_to_safety_agent(ticket_id, conditions, guest_sentence, urgency)

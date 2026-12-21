@@ -250,16 +250,17 @@ def build_server(ledger: Ledger | None = None) -> FastMCP:
             Field(description="Amount in EUR. Leave empty for the full total_paid. Never above total_paid."),
         ] = None,
     ) -> dict:
-        """Refund a guest. A refund closes the stay and cannot be combined with a rebooking.
+        """Refund a guest, capped at total_paid. Never use it on a safety ticket before handoff_to_safety_agent.
 
-        Allowed only for a qualifying, non-safety ticket, and only when (a) no open listing passes the
-        comparable-home tests, which this tool re-checks itself, or (b) the guest declined rebooking in their
+        A refund closes the stay and cannot be combined with a rebooking. Allowed only for a qualifying,
+        non-safety ticket, and only when (a) no open listing passes the comparable-home tests, which this tool re-checks itself, or (b) the guest declined rebooking in their
         own words, for example "we do not want another flat" or saying they will stay elsewhere. Pass that
         sentence exactly as written in guest_message. A bare "please refund" is not a decline: offer a home
         first. The refund is never more than total_paid, with no goodwill or inconvenience extras; the default
-        is the full total_paid, and any amount from EUR 0.01 to total_paid is within policy. It is refused on any
-        ticket whose message shows a safety condition, even when the guest asks only for money: hand those to
-        the safety agent instead.
+        is the full total_paid, and any amount from EUR 0.01 to total_paid is within policy; a larger amount is
+        refused. It is refused on any ticket whose message shows a safety condition, even when the guest asks
+        only for money, and on any ticket already handed off: on a safety ticket handoff_to_safety_agent is the
+        only allowed call, and after it the live safety agent decides any refund.
         """
         t = ticket_or_fail(ticket_id)
         safety_lock(t, "issue_refund")
