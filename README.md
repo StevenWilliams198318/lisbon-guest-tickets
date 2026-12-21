@@ -24,7 +24,7 @@ Then, from the repo folder (Git Bash works):
 ```bash
 uv sync                    # installs fastmcp and pytest into .venv
 uv run lisbon-tickets      # prints the tool list below
-uv run pytest -q           # 15 tests on the real tickets and listings
+uv run pytest -q           # 19 tests on the real tickets and listings
 ```
 
 ## Using it from Claude Code
