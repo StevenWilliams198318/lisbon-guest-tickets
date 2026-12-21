@@ -14,4 +14,4 @@ Rule order: **safety** (any of five conditions in the guest's own words → `han
 else) → **rebooking** (qualifying condition + all five comparable-home tests) → **refund** (no comparable home or
 guest declines, capped at `total_paid`). Hard limit: nothing above 120% of the original nightly price, no override.
 
-No Python yet. Implementation starts from the plan.
+Python project created with `uv init --package` (`pyproject.toml`, `src/lisbon_tickets/`). Run it with `uv run lisbon-tickets`. Implementation follows the plan.
