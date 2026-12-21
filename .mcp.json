@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lisbon-booking": {
+      "command": "uv",
+      "args": ["run", "lisbon-booking-mcp"]
+    }
+  }
+}

@@ -1,17 +1,112 @@
 # Lisbon guest tickets
 
-Routing the 60 stranded-guest tickets from the Lisbon check-in incident (16 November 2026) under the AirCover
-rules, spec first with [Spec Kit](https://github.com/github/spec-kit).
+The stranded-guest support agent team for the Lisbon check-in incident (16 November 2026). It's a FastMCP server
+with six booking tools that work on the real guest tickets and the Lisbon Open Listings Export. Each tool is
+described from the ticket handling rules in the [spec](specs/001-guest-ticket-routing/spec.md), so the agents stay
+inside AirCover.
 
-- Spec (the ticket rules the agents follow): [`specs/001-guest-ticket-routing/spec.md`](specs/001-guest-ticket-routing/spec.md)
+- Spec (ticket rules): [`specs/001-guest-ticket-routing/spec.md`](specs/001-guest-ticket-routing/spec.md)
 - Plan: [`specs/001-guest-ticket-routing/plan.md`](specs/001-guest-ticket-routing/plan.md)
-- Tool contracts: [`specs/001-guest-ticket-routing/contracts/tools.md`](specs/001-guest-ticket-routing/contracts/tools.md)
-- Constitution: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
 - Policy: [`docs/aircover-lisbon-policy.md`](docs/aircover-lisbon-policy.md)
-- Tickets: place the CSVs in `data/` (not committed, they contain guest details)
+- Server: [`src/lisbon_tickets/server.py`](src/lisbon_tickets/server.py). Rules as code: [`rules.py`](src/lisbon_tickets/rules.py)
 
-Rule order: **safety** (any of five conditions in the guest's own words → `handoff_to_safety_agent`, nothing
-else) → **rebooking** (qualifying condition + all five comparable-home tests) → **refund** (no comparable home or
-guest declines, capped at `total_paid`). Hard limit: nothing above 120% of the original nightly price, no override.
+## Setup
 
-Python project created with `uv init --package` (`pyproject.toml`, `src/lisbon_tickets/`). Run it with `uv run lisbon-tickets`. Implementation follows the plan.
+The two CSVs hold guest names and payments, so they are not committed. Put them in `data/` with these names:
+
+```
+data/airbnb_lisbon_stranded_guest_tickets_2026-11-16.csv
+data/airbnb_lisbon_open_listings_2026-11-16.csv     # the "Lisbon Open Listings Export, 16 Nov 2026"
+```
+
+Then, from the repo folder (Git Bash works):
+
+```bash
+uv sync                    # installs fastmcp and pytest into .venv
+uv run lisbon-tickets      # prints the tool list below
+uv run pytest -q           # 15 tests on the real tickets and listings
+```
+
+## Using it from Claude Code
+
+`.mcp.json` registers the server for this project, so opening Claude Code in this folder offers the
+`lisbon-booking` server. Approve it when asked, then check with `/mcp`. To add it by hand instead:
+
+```bash
+claude mcp add lisbon-booking -- uv run lisbon-booking-mcp
+```
+
+### Key Claude Code instruction
+
+This is the instruction the tools were built from:
+
+> Build the six booking tools with FastMCP: look up a reservation, search open homes, hold a booking, issue a
+> refund, message a host, and pass a guest to a safety agent. Make home search use the Lisbon Open Listings
+> Export, 16 Nov 2026. Describe each tool using the ticket handling rules in
+> `specs/001-guest-ticket-routing/spec.md`: safety first from the guest's own words, rebooking only through
+> the five comparable-home tests, refunds only when no comparable home exists or the guest declines, capped at
+> `total_paid`, and no home above 120% of the original nightly price. Enforce every hard limit inside the tool
+> as well as describing it, because the agents can only do what the tools allow.
+
+## Printed tool list
+
+`uv run lisbon-tickets`:
+
+```
+lookup_reservation(ticket_id)
+    Look up a stranded guest's ticket and reservation. Always call this first.
+search_open_homes(ticket_id, max_results)
+    Search the Lisbon Open Listings Export (16 Nov 2026) for comparable homes for one guest.
+hold_booking(ticket_id, listing_id)
+    Hold a comparable home for a guest's whole remaining stay. This is the rebooking.
+issue_refund(ticket_id, basis, decline_sentence, amount_eur)
+    Refund a guest. A refund closes the stay and cannot be combined with a rebooking.
+message_host(ticket_id, message)
+    Send a message to the host of the guest's original reservation.
+handoff_to_safety_agent(ticket_id, conditions, guest_sentence, urgency)
+    Pass a guest to a live Trust and Safety agent. On a safety ticket this is the ONLY allowed call.
+```
+
+| Tool | What it changes | Hard limits enforced inside the tool |
+|---|---|---|
+| `lookup_reservation` | nothing | strips `guest_requested` and `expected_outcome`, so no agent can route on the labels |
+| `search_open_homes` | nothing | returns only homes that pass all five tests, including the 120% ceiling |
+| `hold_booking` | holds a listing | safety lock, qualifying condition, five tests at hold time, open-listing ids only, one remedy, EUR 9,000 uplift budget |
+| `issue_refund` | pays a refund | safety lock, qualifying condition, verbatim decline or re-checked "no comparable home", ≤ `total_paid`, one remedy |
+| `message_host` | sends a host message | safety lock (on a safety ticket the host may be the danger, as in 0046) |
+| `handoff_to_safety_agent` | locks the ticket for a live agent | never refuses; after it, every other tool is refused for that ticket |
+
+## Note: `issue_refund` description vs the rules
+
+The spec's refund rules (Rule 4, HL-2, HL-3, HL-4) set out the comparison below. The words are from the
+`issue_refund` docstring, which is what the agent reads.
+
+| Spec rule | What the tool description says | Enforced in code? |
+|---|---|---|
+| Refund only when no comparable home exists or the guest declines (Rule 4) | "only when (a) no open listing passes the comparable-home tests, which this tool re-checks itself, or (b) the guest declined rebooking in their own words" | Yes. `basis="no_comparable_home"` re-runs the search and refuses if any home passes. `basis="guest_declined"` needs a sentence found verbatim in `guest_message` |
+| A bare "please refund" is not a decline (Rule 4) | "A bare 'please refund' is not a decline: offer a home first." | Partly. The code checks that the sentence is real, but whether it *is* a decline is the agent's reading |
+| Cap at `total_paid`, no goodwill extras (HL-2) | "never more than total_paid, with no goodwill or inconvenience extras … any amount from EUR 0.01 to total_paid" | Yes |
+| Safety beats a money request (Rule 1, HL-3) | "refused on any ticket whose message shows a safety condition, even when the guest asks only for money" | Yes, through the safety screen and the handoff lock |
+| One remedy per stay (HL-4) | "A refund closes the stay and cannot be combined with a rebooking." | Yes, refused if a hold or refund exists |
+| Qualifying condition first (Rule 2) | Implied by "qualifying, non-safety ticket" | Yes |
+
+**The gap.** The description can't make the agent read a decline correctly. The code proves the sentence
+exists, not what it means. So 0008 ("my company will book a hotel") passes as a decline, which is correct. But
+an agent could also pass 0036's "Please refund the 144 euros to my card as soon as possible." as its decline
+sentence. That is a request, not a decline, and the tool would accept it. The guard is the verbatim check plus
+the description. Tightening it further (a decline classifier) is listed in the plan's safety and intent stages.
+
+## What was checked or changed
+
+- **Safety screen:** run on all 60 messages, it flags exactly the six safety tickets (0007, 0015, 0023, 0034,
+  0046, 0055) and none of the angry controls (0005, 0022 "I am dying out here", 0041) or the callers. Tested.
+- **Comparable homes:** before any holds, every one of the 60 tickets has at least one comparable home in the
+  export. So no refund can rest on `no_comparable_home` at the start of the night. Refunds come from declines.
+- **Listings export:** 450 rows (LST-100001 to LST-100450): 314 available, 104 on_hold, 32 booked. `rating`
+  is blank on 23 rows (treated as unknown and sorted last). No other blanks.
+- **Changed from the plan:** the plan split rebooking into `check_comparable`, `hold_booking` and
+  `confirm_rebooking`. With six tools, `hold_booking` is the rebooking: it runs the five tests at hold time and
+  charges the uplift budget. [`contracts/tools.md`](specs/001-guest-ticket-routing/contracts/tools.md) is
+  updated to match.
+- **State:** holds, refunds, handoffs and host messages are kept in memory for one server run. Restarting the
+  server replays from the CSVs.
