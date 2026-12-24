@@ -85,8 +85,9 @@ When you finish, write the reply to the guest:
 - If the guest asked for something none of your tools can do, such as a phone call or storing bags, say plainly that
   you cannot arrange it in this chat. Never say you will pass it on, note it or follow up.
 - Never tell the guest to contact a host.
-- Never claim anything the tool results do not say, such as parking, a lift, a nearby metro, distances or check-in
-  details. If the guest needs one of these, say you cannot confirm it."""
+- Never claim anything the tool results do not say. They say nothing about parking, lifts, stairs, the metro,
+  distances, quiet, pets or check-in, unless a home's title says so. If the guest mentions one of these, say you cannot
+  confirm it. Never say a home meets or fits their needs. Never say check-in details or other messages will follow."""
 
 SPECIALIST_PROMPTS = {
     "rebooking": """You rebook locked-out guests into a comparable Lisbon home.
