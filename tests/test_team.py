@@ -136,6 +136,24 @@ def test_agent_cannot_touch_another_ticket(tmp_path):
     assert not ledger.refunds and r["outcome"] == "human" and not r["calls"][0]["ok"]
 
 
+@pytest.mark.parametrize("blank", ["None", "null", "", None])
+def test_blank_optional_amount_means_the_full_refund(tmp_path, blank):
+    tid = "LIS-TKT-0011"
+    refund = {"ticket_id": tid, "basis": "guest_declined", "decline_sentence": DECLINE, "amount_eur": blank}
+    [r], *_, ledger = run_team(
+        tmp_path, [tid], [use(("transfer_to_refunds", {}))], [use(("issue_refund", refund)), AIMessage("Refunded.")])
+    assert r["outcome"] == "refund" and len(r["calls"]) == 1
+    assert ledger.refunds[tid]["amount_eur"] == str(ledger.tickets[tid].total_paid)
+
+
+def test_profile_language_is_not_shown_to_agents(tmp_path):
+    tid = "LIS-TKT-0004"  # wrote in English with a Portuguese profile
+    _, _, specialist, _ = run_team(
+        tmp_path, [tid], [use(("transfer_to_rebooking", {}))], rebook_script(tid, first_home(tid)))
+    sent = " ".join(specialist.seen)
+    assert "nightly_price_eur" in sent and "guest_language" not in sent
+
+
 # --- Tool access per agent ----------------------------------------------------------------------------------------
 def test_each_agent_gets_only_its_own_tools(tmp_path):
     _, triage, specialist, _ = run_team(tmp_path, ["LIS-TKT-0007"], [use(handoff("LIS-TKT-0007"))], [])
