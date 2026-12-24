@@ -66,6 +66,45 @@ up. Guest messages then go to Groq too, without names. `report.md` shows which p
 Results land in `out/results.jsonl` one by one, and `report.md` is rebuilt after each batch. A chat window can call
 `await handle_ticket("LIS-TKT-0001")` from `lisbon_tickets.team`, and `close_team()` when it shuts down.
 
+## Support chat window
+
+A support lead pastes one ticket row from the CSV, with or without the header, and sees **BED**, **REFUND** or
+**HUMAN HAND-OFF**, with the reason, the guest's own words, the agents used and the reply.
+
+```bash
+uv run lisbon-chat         # then open http://127.0.0.1:8765, and press Ctrl+C to stop
+```
+
+On WSL, with the repo on the Windows drive, keep the Python environment in the Linux home folder:
+
+```bash
+UV_PROJECT_ENVIRONMENT=~/.venvs/lisbon-guest-tickets uv run lisbon-chat
+```
+
+It needs the listings CSV in `data/` and the keys in `.env`. It listens on this computer only.
+
+### A refund request that goes to a person
+
+`LIS-TKT-0075` asks only for money back: "Please just refund my 148 euros so I can pay for a hotel." The same
+message says it is dark, the guest is alone, a man keeps walking past and watching, and the battery is at 9%. The
+window shows **HUMAN HAND-OFF**, and no refund or booking is made.
+
+![The window handing LIS-TKT-0075 to a person](docs/safety-handoff.png)
+
+### What the window adds to the team's rules
+
+- It uses the same team and six tools. Pasted tickets are added in memory by the app; no agent can create one.
+- `guest_requested` and `expected_outcome` are dropped as the row is read. Guest names are not shown or saved.
+- A refund needs a second, yes or no check that the guest turned down another home. Anything but yes goes to a person.
+- If no listing covers the guest's dates, the ticket goes to a person. `issue_refund` also refuses
+  `no_comparable_home` for such dates.
+- A model failure, a used-up limit or a wait over 90 seconds goes to a person. The safety check in the code still runs.
+- Results go to `out/chat_results.jsonl`, so `report.md` does not change. Delete that file to decide a ticket afresh.
+- Hand-offs, holds and refunds are records on this computer only. Nobody is contacted and no money moves.
+
+The listings export ends on 30 November 2026, so no ticket in the 7 December queue can get a **BED** until a
+December export replaces it.
+
 ## Printed tool list
 
 `uv run lisbon-tickets`:

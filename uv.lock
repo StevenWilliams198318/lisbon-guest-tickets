@@ -1007,6 +1007,8 @@ dependencies = [
     { name = "langgraph" },
     { name = "langgraph-supervisor" },
     { name = "python-dotenv" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -1022,6 +1024,8 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.3.6" },
     { name = "langgraph-supervisor", specifier = ">=0.0.31" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "starlette", specifier = ">=1.11.2" },
+    { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
 [package.metadata.requires-dev]

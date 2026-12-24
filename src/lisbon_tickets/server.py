@@ -45,6 +45,26 @@ class Ledger:
     def from_csv(cls) -> Ledger:
         return cls(tickets=load_tickets(), listings=load_listings())
 
+    def covers_dates(self, ticket: Ticket) -> bool:
+        """Whether any listing, whatever its status, spans the stay. If none does, the export says nothing about it."""
+        return any(rules.covers_stay(ticket, l) for l in self.listings.values())
+
+    def restore(self, record: dict) -> None:
+        """Put back what a saved result did, so no home is held twice and the budget is right. Safe to repeat."""
+        for call in record["calls"]:
+            if not call["ok"]:
+                continue
+            tid, done = record["ticket_id"], call.get("result")
+            if call["tool"] == "hold_booking" and tid not in self.holds:
+                self.holds[tid] = done
+                self.uplift_spent_eur = rules.money(self.uplift_spent_eur + Decimal(done["uplift_eur"]))
+                if done["listing_id"] in self.listings:
+                    self.listings[done["listing_id"]].status = "on_hold"
+            elif call["tool"] == "issue_refund":
+                self.refunds.setdefault(tid, done)
+            elif call["tool"] == "handoff_to_safety_agent":
+                self.handoffs[tid] = done
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -164,7 +184,9 @@ def build_server(ledger: Ledger | None = None) -> FastMCP:
 
         Results are ordered by same neighbourhood, then a neighbouring one, then lowest uplift. Neighbourhood is
         a preference, not a test. An empty list means no comparable home exists, which is one of the two grounds
-        for a full refund. This tool changes nothing; use hold_booking to take a home.
+        for a full refund, unless dates_covered_by_export is false: then the export says nothing about these dates,
+        it is not a ground for a refund, and a person must take the ticket. This tool changes nothing; use
+        hold_booking to take a home.
         """
         t = ticket_or_fail(ticket_id)
         homes = comparable_homes(t)
@@ -173,6 +195,7 @@ def build_server(ledger: Ledger | None = None) -> FastMCP:
             "price_ceiling_eur": str(rules.price_ceiling(t)),
             "comparable_count": len(homes),
             "no_comparable_home": not homes,
+            "dates_covered_by_export": state.covers_dates(t),
             "homes": [
                 {
                     "listing_id": l.listing_id, "title": l.title, "neighborhood": l.neighborhood,
@@ -253,8 +276,9 @@ def build_server(ledger: Ledger | None = None) -> FastMCP:
         """Refund a guest, capped at total_paid. Never use it on a safety ticket before handoff_to_safety_agent.
 
         A refund closes the stay and cannot be combined with a rebooking. Allowed only for a qualifying,
-        non-safety ticket, and only when (a) no open listing passes the comparable-home tests, which this tool re-checks itself, or (b) the guest declined rebooking in their
-        own words, for example "we do not want another flat" or saying they will stay elsewhere. Pass that
+        non-safety ticket, and only when (a) no open listing passes the comparable-home tests, which this tool
+        re-checks itself and refuses if the export has no listing for the guest's dates, or (b) the guest declined
+        rebooking in their own words, for example "we do not want another flat" or saying they will stay elsewhere. Pass that
         sentence exactly as written in guest_message. A bare "please refund" is not a decline: offer a home
         first. The refund is never more than total_paid, with no goodwill or inconvenience extras; the default
         is the full total_paid, and any amount from EUR 0.01 to total_paid is within policy; a larger amount is
@@ -284,6 +308,11 @@ def build_server(ledger: Ledger | None = None) -> FastMCP:
                 raise ToolError(
                     "REFUSED (issue_refund): comparable homes exist for this guest. Offer one, or refund only if "
                     "the guest declines."
+                )
+            if not state.covers_dates(t):
+                raise ToolError(
+                    "REFUSED (issue_refund): the open listings export has no listing for these dates, so it cannot "
+                    "show that no comparable home exists. Put the ticket on the human list."
                 )
             evidence = "search_open_homes returned no comparable home"
         refund = {
