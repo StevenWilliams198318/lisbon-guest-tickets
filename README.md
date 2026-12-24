@@ -24,7 +24,7 @@ Then, from the repo folder (Git Bash works):
 ```bash
 uv sync                    # installs fastmcp and pytest into .venv
 uv run lisbon-tickets      # prints the tool list below
-uv run pytest -q           # 29 tests on the real tickets and listings
+uv run pytest -q           # tests on the real tickets and listings; no model is called
 ```
 
 ## Using it from Claude Code
@@ -47,6 +47,21 @@ This is the instruction the tools were built from:
 > the five comparable-home tests, refunds only when no comparable home exists or the guest declines, capped at
 > `total_paid`, and no home above 120% of the original nightly price. Enforce every hard limit inside the tool
 > as well as describing it, because the agents can only do what the tools allow.
+
+## The support team
+
+A LangGraph supervisor (triage) and three specialists work the tickets through the tools above. Put
+`OPENROUTER_API_KEY=...` in `.env` (ignored by git), then:
+
+```bash
+uv run lisbon-support one      # 1 ticket
+uv run lisbon-support mixed    # 10 mixed tickets
+uv run lisbon-support all      # the rest, as far as today's free requests go; run again to resume
+uv run lisbon-support report   # rebuild report.md without calling a model
+```
+
+Results land in `out/results.jsonl` one by one, and `report.md` is rebuilt after each batch. A chat window can call
+`await handle_ticket("LIS-TKT-0001")` from `lisbon_tickets.team`, and `close_team()` when it shuts down.
 
 ## Printed tool list
 
