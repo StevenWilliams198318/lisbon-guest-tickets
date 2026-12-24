@@ -159,6 +159,21 @@ wrap every tool without a network hop.
 5. Refund agent, then rebooking agent (rebooking waits on the open listings file).
 6. Full 60-ticket replay and the routing report.
 
+## As Built: LangGraph Team (2026-12-24)
+
+This replaces the `anthropic` dependency, the pipeline stages and the source layout above. The rules and hard limits
+are unchanged.
+
+- **Agents:** `langgraph-supervisor` with triage and three specialists (`team.py`).
+- **Models:** OpenRouter through `ChatOpenAI` (`models.py`). Triage uses `nvidia/nemotron-3.5-super-vl:free`, the
+  specialists `nvidia/nemotron-3.5-lightning:free`. These free endpoints log use, so names are removed first.
+- **Tools:** one FastMCP `Client` session to `uv run lisbon-booking-mcp` for the whole run. `langchain-mcp-adapters`
+  is not used: 0.3.1 fails to import with the `mcp` 2 that FastMCP 4 needs, and 0.3.2 requires `mcp` below 2.
+- **Resume:** each result is appended to `out/results.jsonl`. A new run replays saved holds, refunds and handoffs into
+  the fresh server first, so no home is held twice and the uplift budget stays right.
+- **Limits:** 18 requests a minute, 12 a ticket, and a stop when the day's free requests run out (`run.py`).
+- **Report:** `report.py` writes `report.md` and is the only module that reads `expected_outcome`.
+
 ## Complexity Tracking
 
 None.

@@ -33,6 +33,12 @@
 - **Decision**: Agent outputs for the 60 tickets are recorded as fixtures; the replay test runs guards and stages against them. A separate opt-in test runs live.
 - **Rationale**: CI stays deterministic, and the guards are tested on their own regardless of what an agent says.
 
+## R8. Model provider, as built (replaces R7)
+
+- **Decision**: Two free NVIDIA Nemotron models on OpenRouter, temperature 0.
+- **Rationale**: The owner's choice, at no cost. A model error on a flagged ticket still ends in a handoff.
+- **Trade-off**: 50 requests a day, and the provider logs use. Guest names are removed before anything is sent.
+
 ## R7. Model
 
 - **Decision**: Default to the latest Claude Opus model for the safety reader, configurable by env var. Temperature 0. Structured JSON output validated by pydantic; a parse failure counts as `unsure`.

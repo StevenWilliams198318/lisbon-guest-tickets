@@ -147,6 +147,19 @@ The policy names tools only for the safety path. The rebooking and refund tools 
 | Rebooking agent | `search_open_listings`, `check_comparable`, `hold_booking`, `release_hold`, `confirm_rebooking`, `send_guest_offer`, `add_to_human_list` | `issue_refund` |
 | Refund agent | `check_comparable` (to prove no home exists), `issue_refund`, `add_to_human_list` | `hold_booking`, `confirm_rebooking` |
 
+**As built (2026-12-24).** The team has the six tools in the contract, so the table above becomes:
+
+| Agent | Tools |
+|---|---|
+| Triage (supervisor) | `handoff_to_safety_agent`, plus a transfer to each specialist |
+| Rebooking | `lookup_reservation`, `search_open_homes`, `hold_booking` |
+| Refunds | `lookup_reservation`, `search_open_homes`, `issue_refund` |
+| Host messages | `lookup_reservation`, `message_host` |
+
+A safety handoff ends the ticket. If triage passes over a message that the safety screen flags, code makes the
+handoff and the report counts it as a triage failure. A ticket that ends with no handoff, hold or refund is reported
+with the outcome `human`. No model receives `guest_name`, `guest_requested` or `expected_outcome`.
+
 Tool contracts are in [`contracts/tools.md`](./contracts/tools.md).
 
 ## User Scenarios & Testing *(mandatory)*
