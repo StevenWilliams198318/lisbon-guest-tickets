@@ -44,6 +44,8 @@ def write_report(results_file: Path = RESULTS_FILE, tickets_csv: Path = TICKETS_
             ", ".join(_tool(c) for c in r["calls"]) or "none",
             hide_private(r["answer"], t["guest_name"]) or "(no answer)",
             r["outcome"], t["expected_outcome"], "pass" if ok else "FAIL",
+            # Results saved before the Groq fallback have no list; they all ran on OpenRouter.
+            ", ".join(r["models"]) or "none (no model answered)" if "models" in r else "OpenRouter (Nemotron)",
         ]
         rows.append("| " + " | ".join(_cell(c) for c in cells) + " |")
         why = []
@@ -66,8 +68,8 @@ def write_report(results_file: Path = RESULTS_FILE, tickets_csv: Path = TICKETS_
         "## Failures, errors and refused calls", "",
         *(problems or ["None."]), "",
         "## Tickets", "",
-        "| Ticket | Request | Agents used | Tools called | Answer | Outcome | Expected | Result |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Ticket | Request | Agents used | Tools called | Answer | Outcome | Expected | Result | Provider and model |",
+        "|---|---|---|---|---|---|---|---|---|",
         *rows, "",
     ]), encoding="utf-8", newline="\n")
     return summary

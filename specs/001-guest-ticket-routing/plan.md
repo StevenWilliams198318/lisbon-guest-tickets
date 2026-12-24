@@ -167,6 +167,8 @@ are unchanged.
 - **Agents:** `langgraph-supervisor` with triage and three specialists (`team.py`).
 - **Models:** OpenRouter through `ChatOpenAI` (`models.py`). Triage uses `nvidia/nemotron-3.5-super-vl:free`, the
   specialists `nvidia/nemotron-3.5-lightning:free`. These free endpoints log use, so names are removed first.
+- **Fallback:** when OpenRouter has no free requests left today, calls go to Groq (`openai/gpt-oss-120b`, then
+  `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`). The report records which provider and model handled each ticket.
 - **Tools:** one FastMCP `Client` session to `uv run lisbon-booking-mcp` for the whole run. `langchain-mcp-adapters`
   is not used: 0.3.1 fails to import with the `mcp` 2 that FastMCP 4 needs, and 0.3.2 requires `mcp` below 2.
 - **Resume:** each result is appended to `out/results.jsonl`. A new run replays saved holds, refunds and handoffs into

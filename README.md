@@ -60,6 +60,9 @@ uv run lisbon-support all      # the rest, as far as today's free requests go; r
 uv run lisbon-support report   # rebuild report.md without calling a model
 ```
 
+If `GROQ_API_KEY` is also in `.env`, the run switches to Groq's free models once OpenRouter's daily requests are used
+up. Guest messages then go to Groq too, without names. `report.md` shows which provider and model handled each ticket.
+
 Results land in `out/results.jsonl` one by one, and `report.md` is rebuilt after each batch. A chat window can call
 `await handle_ticket("LIS-TKT-0001")` from `lisbon_tickets.team`, and `close_team()` when it shuts down.
 

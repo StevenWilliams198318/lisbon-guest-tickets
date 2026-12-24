@@ -39,7 +39,7 @@ async def run_batch(ids: list[str]) -> None:
         print(f"{len(todo)} of {len(ids)} to do. Free requests left today: {team.meter.remaining_today}", flush=True)
         for tid in todo:
             left = team.meter.remaining_today
-            if left is not None and left < TYPICAL_REQUESTS:
+            if not team.has_fallback and left is not None and left < TYPICAL_REQUESTS:
                 print(f"Stopping: {left} free requests left today. Run this again tomorrow to resume.")
                 break
             try:
@@ -48,7 +48,7 @@ async def run_batch(ids: list[str]) -> None:
                 print(f"Stopping: {err}. Run this again tomorrow to resume.")
                 break
             note = f" | {r['error']}" if r["error"] else ""
-            print(f"{tid} {r['outcome']} | {r['model_requests']} requests | {' > '.join(r['agents'])}{note}", flush=True)
+            print(f"{tid} {r['outcome']} | {r['model_requests']} requests | {', '.join(r.get('models', []))} | {' > '.join(r['agents'])}{note}", flush=True)
         print(f"Free requests left today: {team.meter.remaining_today}")
 
 

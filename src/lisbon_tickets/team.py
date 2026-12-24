@@ -78,11 +78,16 @@ Work only on the ticket id you were given. Call one tool at a time and start wit
 refuses, read the reason; never try to work around it. Leave out optional values you do not need.
 
 When you finish, write the reply to the guest:
-- Two to four plain, kind sentences without formatting, in the same language the guest message is written in.
+- Two to four complete, kind sentences speaking to the guest, without formatting, in the same language the guest
+  message is written in. Never just list the home's details.
 - State only what the tools confirmed. Do not use a name or mention tools, ticket fields or internal rules.
+- Check the guest message for side requests and questions, and answer each one.
 - If the guest asked for something none of your tools can do, such as a phone call or storing bags, say plainly that
   you cannot arrange it in this chat. Never say you will pass it on, note it or follow up.
-- Never tell the guest to contact a host."""
+- Never tell the guest to contact a host.
+- Never claim anything the tool results do not say. They say nothing about parking, lifts, stairs, the metro,
+  distances, quiet, pets or check-in, unless a home's title says so. If the guest mentions one of these, say you cannot
+  confirm it. Never say a home meets or fits their needs. Never say check-in details or other messages will follow."""
 
 SPECIALIST_PROMPTS = {
     "rebooking": """You rebook locked-out guests into a comparable Lisbon home.
@@ -141,7 +146,7 @@ class TicketRun:
 
 def server_client() -> Client:
     """A client for our MCP server. The API key is not passed to it."""
-    env = {k: v for k, v in os.environ.items() if k != "OPENROUTER_API_KEY"}
+    env = {k: v for k, v in os.environ.items() if k not in {"OPENROUTER_API_KEY", "GROQ_API_KEY"}}
     env |= {"FASTMCP_SHOW_SERVER_BANNER": "false", "FASTMCP_LOG_LEVEL": "ERROR"}
     return Client(StdioTransport("uv", ["run", "lisbon-booking-mcp"], env=env))
 
@@ -171,6 +176,10 @@ class SupportTeam:
         os.environ["LANGSMITH_TRACING"] = "false"  # guest messages go to the two models and nowhere else
         meter = RequestMeter()
         return cls(server_client(), *build_models(meter), meter=meter, results_file=results_file)
+
+    @property
+    def has_fallback(self) -> bool:
+        return bool(getattr(self.triage_model, "fallback", None))
 
     # -- one session for the whole run ---------------------------------------------------------------------
     async def __aenter__(self) -> SupportTeam:
@@ -298,6 +307,7 @@ class SupportTeam:
                 "outcome": run.outcome or ("error" if error else "human"),
                 "agents": run.agents, "calls": run.calls, "answer": answer, "error": error,
                 "triage_missed_safety": triage_missed, "model_requests": self.meter.ticket_count,
+                "models": list(self.meter.ticket_models),
                 "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
             self._save(record)

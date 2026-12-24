@@ -6,6 +6,8 @@ import asyncio
 import json
 from dataclasses import replace
 
+import httpx
+import openai
 import pytest
 from fastmcp import Client
 from langchain_core.language_models import BaseChatModel
@@ -14,7 +16,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
 from lisbon_tickets import data
-from lisbon_tickets.models import DailyLimitReached, RequestMeter, TicketLimitReached
+from lisbon_tickets.models import DailyLimitReached, OpenRouterChat, RequestMeter, TicketLimitReached
 from lisbon_tickets.report import write_report
 from lisbon_tickets.server import Ledger, build_server
 from lisbon_tickets.team import AGENT_TOOLS, HANDOFF, TRIAGE, SupportTeam, TicketRun, hide_private
@@ -249,3 +251,62 @@ def test_report_scores_honestly_without_names(tmp_path):
     assert summary.startswith("1 of 2") and "**LIS-TKT-0034** (FAIL)" in text
     names = {t.guest_name for t in data.load_tickets().values()}
     assert not any(n in text for n in names)
+
+
+# --- Groq fallback --------------------------------------------------------------------------------------------------
+class FakeGroq:
+    def __init__(self, name, *replies):
+        self.model_name, self.replies, self.calls = name, list(replies), 0
+
+    async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls += 1
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(reply))])
+
+
+def limited(text):
+    response = httpx.Response(429, headers={"retry-after": "2"}, request=httpx.Request("POST", "https://x"))
+    return openai.RateLimitError(text, response=response, body=None)
+
+
+def chat(meter, *fallback):
+    model = OpenRouterChat(model="nvidia/test", api_key="x", meter=meter)
+    model.fallback = list(fallback)
+    return model
+
+
+def test_groq_takes_over_only_when_openrouter_has_none_left(monkeypatch):
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr("lisbon_tickets.models.asyncio.sleep", fake_sleep)
+    meter = RequestMeter()
+    meter.remaining_today = 0
+    first = FakeGroq("a", limited("tokens per day (TPD)"))
+    second = FakeGroq("b", limited("tokens per minute (TPM)"), "hello", "again")
+    model = chat(meter, first, second)
+    assert asyncio.run(model.ainvoke("hi")).content == "hello"
+    assert asyncio.run(model.ainvoke("hi")).content == "again"
+    assert first.calls == 1 and waits == [3.0] and meter.ticket_models == ["Groq b"]
+
+
+def test_every_provider_used_up_stops_the_run():
+    meter = RequestMeter()
+    meter.remaining_today = 0
+    with pytest.raises(DailyLimitReached):
+        asyncio.run(chat(meter, FakeGroq("a", limited("requests per day (RPD)"))).ainvoke("hi"))
+    with pytest.raises(DailyLimitReached):
+        asyncio.run(chat(meter).ainvoke("hi"))
+
+
+def test_ticket_limit_covers_groq_too():
+    meter = RequestMeter(per_ticket=1)
+    meter.remaining_today = 0
+    model = chat(meter, FakeGroq("a", "one", "two"))
+    asyncio.run(model.ainvoke("hi"))
+    with pytest.raises(TicketLimitReached):
+        asyncio.run(model.ainvoke("hi"))
