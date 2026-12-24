@@ -97,6 +97,12 @@ def test_reads_a_row_with_or_without_header_and_from_a_spreadsheet():
     assert len({fingerprint(t) for t in tickets}) == 1 and tickets[0].guest_message == DECLINE
 
 
+def test_amounts_copied_from_a_spreadsheet_are_the_same_ticket():
+    short = parse_ticket(row(delimiter="\t", nightly_price="100", total_paid="200"))
+    assert fingerprint(short) == fingerprint(parse_ticket(row()))
+    assert fingerprint(short) != fingerprint(parse_ticket(row(total_paid="201")))
+
+
 def test_labels_change_nothing():
     a, b = parse_ticket(row()), parse_ticket(row(guest_requested="anything", expected_outcome="safety"))
     assert a == b and not hasattr(a, "expected_outcome") and not hasattr(a, "guest_requested")
@@ -123,6 +129,7 @@ def test_danger_in_a_refund_request_is_handed_off_even_if_triage_picks_refunds(t
     assert r["kind"] == "safety" and is_person(r) and no_remedy(ledger) and not specialist.seen
     assert "LIS-TKT-0901" in ledger.handoffs and "My phone is at 4%." in r["quotes"]
     assert "safety check in the code" in r["reason"] and "112" in r["reply"]
+    assert r["tools"] == [{"tool": HANDOFF, "ok": True, "by": "Safety check in the code"}]
 
 
 @pytest.mark.skipif(not DEC_CSV.exists(), reason="put the 7 December CSV in data/ to run these")
@@ -165,6 +172,7 @@ def test_no_refund_without_a_clear_yes(tmp_path, verdict):
     [r], ledger, *_ = run(tmp_path, [row(message)], [use(TRANSFER_REFUNDS)],
                           refund_calls(sentence="Just refund me or whatever is quicker."), [verdict])
     assert is_person(r) and no_remedy(ledger) and r["reason"].startswith("Needs a person")
+    assert r["tools"] == [{"tool": "issue_refund", "ok": False, "by": "Refunds"}]
 
 
 def test_tool_refuses_no_comparable_home_when_dates_are_not_covered():
@@ -234,6 +242,8 @@ def test_same_ticket_is_decided_once_and_survives_a_restart(tmp_path):
     [first, again], ledger, *_ = run(tmp_path, [row(WANTS_BED)] * 2, [use(TRANSFER_REBOOKING)], rebook_calls(),
                                      covered=True)
     assert first["decision"] == again["decision"] == "BED" and again["saved_before"]
+    assert again["tools"] == first["tools"] == [
+        {"tool": t, "ok": True, "by": "Rebooking"} for t in ("search_open_homes", "hold_booking")]
     [later], fresh, triage, _ = run(tmp_path, [row(WANTS_BED)], covered=True)
     assert later["decision"] == "BED" and not triage.seen
     assert fresh.holds["LIS-TKT-0901"]["listing_id"] == HOME and fresh.listings[HOME].status == "on_hold"

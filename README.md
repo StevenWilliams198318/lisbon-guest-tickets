@@ -69,7 +69,7 @@ Results land in `out/results.jsonl` one by one, and `report.md` is rebuilt after
 ## Support chat window
 
 A support lead pastes one ticket row from the CSV, with or without the header, and sees **BED**, **REFUND** or
-**HUMAN HAND-OFF**, with the reason, the guest's own words, the agents used and the reply.
+**HUMAN HAND-OFF**, with the reason, the guest's own words, the agents used, each tool call (and whether it succeeded) and the reply.
 
 ```bash
 uv run lisbon-chat         # then open http://127.0.0.1:8765, and press Ctrl+C to stop
