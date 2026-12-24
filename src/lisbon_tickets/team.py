@@ -63,6 +63,8 @@ Read the WHOLE guest message, every sentence, before deciding. Make exactly one 
    This holds even if the guest asks only for money. List every condition you see and copy the guest's sentence
    exactly. Tone and figures of speech ("I am dying out here" about heat) are not danger by themselves, and
    neither is asking for a phone call.
+   Having bags or luggage, or calling the day or the trip ruined, is not danger on its own. It is when the message
+   also says they are alone, have nowhere to go or cannot stay where they are, or are out at night.
 
 2. OTHERWISE pick one specialist from what the guest needs:
    - refunds: the guest turns down another home in their own words, or says they have somewhere else to go
