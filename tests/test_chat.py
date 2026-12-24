@@ -22,6 +22,7 @@ from starlette.testclient import TestClient
 from lisbon_tickets import data
 from lisbon_tickets.chat import CSV_COLUMNS, ChatTeam, PasteError, build_app, fingerprint, parse_ticket
 from lisbon_tickets.models import DailyLimitReached
+from lisbon_tickets.queue import run_queue, summary
 from lisbon_tickets.server import Ledger, build_server
 from lisbon_tickets.team import HANDOFF, TRIAGE_PROMPT
 from test_team import Scripted, handoff, use
@@ -255,6 +256,20 @@ def test_same_id_with_other_details_goes_to_a_person(tmp_path, message, kind):
         tmp_path, [row(), row(message)], [use(TRANSFER_REFUNDS)], refund_calls(), [AIMessage("yes")])
     assert changed["decision"] == "HUMAN HAND-OFF" and changed["kind"] == kind and "different details" in changed["reason"]
     assert "earlier refund is already on record" in changed["note"] and len(ledger.refunds) == 1
+
+
+# --- The whole queue --------------------------------------------------------------------------------------------------
+def test_queue_counts_every_row_and_lists_safety_first(tmp_path):
+    path = tmp_path / "queue.csv"
+    second = row(DANGER, tid="LIS-TKT-0902")
+    path.write_text(row(header=True) + second, encoding="utf-8", newline="")
+    team = ChatTeam(Ledger(tickets={}, listings=listings(False)),
+                    Scripted(replies=[use(TRANSFER_REFUNDS), use(handoff("LIS-TKT-0902"))]),
+                    Scripted(replies=refund_calls()), checker=Scripted(replies=[AIMessage("yes")]),
+                    results_file=tmp_path / "queue.jsonl")
+    text = summary(asyncio.run(run_queue(team, path)))
+    assert "| 0 | 1 | 1 | 2 |" in text and "NOT FINISHED" not in text and NAME not in text
+    assert text.index("Safety, take these first (1): LIS-TKT-0902") < text.index("Also need a person (0): none")
 
 
 # --- The web app ------------------------------------------------------------------------------------------------------
