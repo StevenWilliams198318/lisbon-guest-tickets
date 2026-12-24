@@ -1,5 +1,34 @@
 # Lisbon guest tickets
 
+## 7 December queue: 13 of 15 tickets need a person
+
+| BED | REFUND | HUMAN HAND-OFF | Total |
+|---|---|---|---|
+| 0 | 2 | 13 | 15 |
+
+| Take in this order | Tickets |
+|---|---|
+| **Safety first (4)** | LIS-TKT-0064, 0065, 0070, 0075 |
+| Then these (9) | LIS-TKT-0061, 0063, 0066, 0067, 0068, 0069, 0072, 0073, 0074 |
+
+Refunded by the agents, no person needed: LIS-TKT-0062 and 0071.
+
+- **No BED is possible yet.** Our listings export ends on 30 November 2026, so it has no home for any December stay.
+- **0064 looks like a false alarm.** Triage read it as children without an adult, but the message describes a family
+  travelling with adults. It stays in the safety list until a person has checked it.
+- **0066 and 0073 should be quick.** Both guests say they need no new home, but the agents did not issue the refund.
+
+One run on 24 December 2026, on the free Groq fallback models. Another run could differ. To repeat it:
+
+```bash
+uv run python -m lisbon_tickets.queue data/unseen_stranded_guest_tickets_7_december_check_in_queue_extract.csv
+```
+
+It uses the same team and rules as the chat window, allows 300 seconds a ticket and saves to
+`out/queue_results.jsonl`, so `report.md` does not change. Finished tickets are not run again.
+
+## About
+
 The stranded-guest support agent team for the Lisbon check-in incident (16 November 2026). It's a FastMCP server
 with six booking tools that work on the real guest tickets and the Lisbon Open Listings Export. Each tool is
 described from the ticket handling rules in the [spec](specs/001-guest-ticket-routing/spec.md), so the agents stay
