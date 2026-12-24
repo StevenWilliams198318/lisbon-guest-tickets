@@ -33,7 +33,8 @@ from .models import DailyLimitReached, RequestMeter, build_models, read_daily_re
 
 RESULTS_FILE = Path("out/results.jsonl")
 
-HIDDEN_FIELDS = {"guest_name", "guest_requested", "expected_outcome"}
+# guest_language is the guest's profile, not the language they wrote in, and it made an agent answer in the wrong one.
+HIDDEN_FIELDS = {"guest_name", "guest_requested", "expected_outcome", "guest_language"}
 HANDOFF = "handoff_to_safety_agent"
 OUTCOME_BY_TOOL = {HANDOFF: "safety", "hold_booking": "rebooking", "issue_refund": "refund"}
 
@@ -74,16 +75,20 @@ reply in one or two sentences saying what a human must decide. Never promise a h
 
 SPECIALIST_RULES = """
 Work only on the ticket id you were given. Call one tool at a time and start with lookup_reservation. If a tool
-refuses, read the reason; never try to work around it. When you finish, write the reply to the guest: two to four
-plain, kind sentences, in the language of their message, stating only what the tools confirmed. Do not use a name,
-do not mention tools, ticket fields or internal rules, and do not promise anything else."""
+refuses, read the reason; never try to work around it. Leave out optional values you do not need.
+
+When you finish, write the reply to the guest:
+- Two to four plain, kind sentences without formatting, in the same language the guest message is written in.
+- State only what the tools confirmed. Do not use a name or mention tools, ticket fields or internal rules.
+- If the guest asked for something none of your tools can do, such as a phone call or storing bags, say plainly that
+  you cannot arrange it in this chat. Never say you will pass it on, note it or follow up.
+- Never tell the guest to contact a host."""
 
 SPECIALIST_PROMPTS = {
     "rebooking": """You rebook locked-out guests into a comparable Lisbon home.
 Look up the reservation, search open homes, then hold the best one: respect any wishes in the guest's message, then
 prefer the first result. If a hold fails because the home was taken, search again and take the next one. Your reply
-gives the home's title, neighbourhood and dates, and answers or notes any side request (such as a call) without
-inventing facts. If no home passes, do not reply to the guest: write "NO COMPARABLE HOME" and stop."""
+gives the home's title, neighbourhood and dates. If no home passes, do not reply to the guest: write "NO COMPARABLE HOME" and stop."""
     + SPECIALIST_RULES,
     "refunds": """You refund locked-out guests under AirCover.
 A refund needs one of two grounds: the guest turned down another home in their own words (basis guest_declined, with
@@ -213,6 +218,10 @@ class SupportTeam:
     # -- tools -----------------------------------------------------------------------------------------------
     async def _call(self, run: TicketRun, agent: str, tool: str, args: dict) -> str:
         """The only way an agent reaches the server. Logs the call and cleans the result."""
+        # Models sometimes write "None" for an optional value they mean to leave out.
+        required = self._specs[tool].input_schema.get("required", [])
+        args = {k: v for k, v in args.items()
+                if k in required or not (v is None or str(v).strip().lower() in {"", "none", "null"})}
         entry = {"agent": agent, "tool": tool, "args": args, "ok": False}
         run.calls.append(entry)
         if str(args.get("ticket_id", "")).strip().upper() != run.ticket_id:
