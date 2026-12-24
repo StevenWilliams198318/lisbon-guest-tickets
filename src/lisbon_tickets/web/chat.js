@@ -36,6 +36,9 @@ function show(r) {
   $("reason").textContent = r.reason;
   section("quotes", r.quotes);
   section("agents", r.agents.length ? [r.agents.join(" → ")] : []);
+  section("tools", !r.tools ? [] : r.tools.length
+    ? r.tools.map((c) => `${c.tool}: ${c.ok ? "succeeded" : "refused or failed"} (${c.by})`)
+    : ["No tool was called."]);
   section("reply", r.reply ? [r.reply] : []);
   $("practice").textContent = PRACTICE[r.kind];
   $("result").hidden = false;

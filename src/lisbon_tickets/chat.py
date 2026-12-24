@@ -21,6 +21,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -131,7 +132,9 @@ def parse_ticket(text: str) -> Ticket:
 
 def fingerprint(ticket: Ticket) -> str:
     """Tells whether a ticket pasted twice is the same ticket. The guest's name is left out."""
-    facts = {k: str(v) for k, v in asdict(ticket).items() if k not in {"guest_name", "guest_language"}}
+    # A spreadsheet copies 74.00 as 74, so amounts are compared by value.
+    facts = {k: format(v.normalize(), "f") if isinstance(v, Decimal) else str(v)
+             for k, v in asdict(ticket).items() if k not in {"guest_name", "guest_language"}}
     return hashlib.sha256(json.dumps(facts, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -348,7 +351,7 @@ class ChatTeam(SupportTeam):
         return _view(kind, tid, reason, hide_private(quotes, ticket.guest_name),
                      [AGENT_NAMES.get(a, a) for a in dict.fromkeys(agents)],
                      hide_private(answer, ticket.guest_name), self._money_note(tid) if kind in {"safety", "person"} else "",
-                     saved_before)
+                     saved_before, _tool_calls(record["calls"]))
 
     def _person_reason(self, ticket: Ticket, record: dict) -> str:
         stopped = record.get("stopped")
@@ -394,11 +397,18 @@ def _join(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def _tool_calls(calls: list[dict]) -> list[dict]:
+    """Name, caller and success of each call. Arguments and results stay out: they can hold guest text."""
+    return [{"tool": c["tool"], "ok": c["ok"], "by": AGENT_NAMES.get(c["agent"], c["agent"])} for c in calls]
+
+
 def _view(kind: str, ticket_id: str | None, reason: str, quotes: list[str] | None = None,
-          agents: list[str] | None = None, reply: str = "", note: str = "", saved_before: bool = False) -> dict[str, Any]:
+          agents: list[str] | None = None, reply: str = "", note: str = "", saved_before: bool = False,
+          tools: list[dict] | None = None) -> dict[str, Any]:
     decision = {"bed": "BED", "refund": "REFUND"}.get(kind, "HUMAN HAND-OFF")
     return {"decision": decision, "kind": kind, "ticket_id": ticket_id, "reason": reason, "note": note,
-            "quotes": quotes or [], "agents": agents or [], "reply": reply, "saved_before": saved_before}
+            "quotes": quotes or [], "agents": agents or [], "reply": reply, "saved_before": saved_before,
+            "tools": tools}  # None: there is no record to list from
 
 
 def november_results(results_file: Path = RESULTS_FILE) -> dict[str, dict]:
