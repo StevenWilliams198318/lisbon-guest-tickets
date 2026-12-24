@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lisbon guest support</title>
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lisbon guest support</h1>
+    <p>Paste one guest ticket. The agent team decides: a bed, a refund, or a person.</p>
+  </header>
+
+  <form id="form">
+    <label for="ticket">Ticket row from the CSV, with or without the header</label>
+    <textarea id="ticket" rows="5" spellcheck="false" autocomplete="off" required></textarea>
+    <button id="send" type="submit">Get a decision</button>
+    <p id="status" role="status"></p>
+  </form>
+
+  <section id="result" aria-live="assertive" tabindex="-1" hidden>
+    <div id="banner">
+      <p id="ticket-id"></p>
+      <h2 id="decision"></h2>
+      <p id="who"></p>
+      <p id="note"></p>
+    </div>
+    <dl>
+      <dt>Reason</dt><dd id="reason"></dd>
+      <dt class="quotes">In the guest's own words</dt><dd class="quotes" id="quotes"></dd>
+      <dt class="agents">Agents used</dt><dd class="agents" id="agents"></dd>
+      <dt class="reply">Reply to the guest</dt><dd class="reply" id="reply"></dd>
+    </dl>
+    <p id="practice"></p>
+  </section>
+</main>
+<script src="chat.js"></script>
+</body>
+</html>

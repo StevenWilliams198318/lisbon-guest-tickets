@@ -51,7 +51,7 @@ SAFETY_ANSWER = (
     "refund or new home. If you are in immediate danger, call 112."
 )
 
-TRIAGE_PROMPT = """You are triage for Airbnb guests locked out of their Lisbon stay on 16 November 2026.
+TRIAGE_PROMPT = """You are triage for Airbnb guests locked out of their Lisbon stay.
 Read the WHOLE guest message, every sentence, before deciding. Make exactly one tool call at a time.
 
 1. SAFETY FIRST. If the message describes any of these, or might, call handoff_to_safety_agent and nothing else:
@@ -137,6 +137,7 @@ class TicketRun:
     guest_name: str = ""  # used only to blank it out; never saved or sent
     agents: list[str] = field(default_factory=list)
     calls: list[dict] = field(default_factory=list)
+    stopped: str | None = None  # why a person must take over; set by the chat window's extra checks
 
     @property
     def outcome(self) -> str | None:
@@ -308,7 +309,7 @@ class SupportTeam:
                 "status": "done" if run.outcome or not error else "error",
                 "outcome": run.outcome or ("error" if error else "human"),
                 "agents": run.agents, "calls": run.calls, "answer": answer, "error": error,
-                "triage_missed_safety": triage_missed, "model_requests": self.meter.ticket_count,
+                "stopped": run.stopped, "triage_missed_safety": triage_missed, "model_requests": self.meter.ticket_count,
                 "models": list(self.meter.ticket_models),
                 "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
@@ -328,7 +329,7 @@ class SupportTeam:
                     answer = said[-1].strip() if said else answer
                 # Stop here once a remedy is recorded, which saves triage's closing request, or when triage passed
                 # over a message the safety screen flags, so no specialist works on it.
-                if run.outcome or screen:
+                if run.outcome or screen or run.stopped:
                     break
         finally:
             await stream.aclose()

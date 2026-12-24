@@ -107,10 +107,14 @@ def is_open_listing_id(listing_id: str) -> bool:
     return bool(m) and OPEN_LISTING_RANGE[0] <= int(m.group(1)) <= OPEN_LISTING_RANGE[1]
 
 
+def covers_stay(ticket: Ticket, listing: Listing) -> bool:
+    return listing.available_from <= ticket.check_in_date and listing.available_to >= ticket.check_out_date
+
+
 def failed_tests(ticket: Ticket, listing: Listing) -> list[str]:
     """The five comparable-home tests. Empty list means comparable."""
     failed = []
-    if not (listing.available_from <= ticket.check_in_date and listing.available_to >= ticket.check_out_date):
+    if not covers_stay(ticket, listing):
         failed.append("dates_covered")
     if listing.max_guests < ticket.party_size:
         failed.append("fits_party")
